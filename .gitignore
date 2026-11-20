@@ -1,0 +1,20 @@
+# Maven
+target/
+
+# Java
+*.class
+
+# IDE
+.vscode/
+.idea/
+
+# Local configuration and secrets
+.env
+db.properties
+
+# Logs
+*.log
+
+# Windows
+Thumbs.db
+Desktop.ini
