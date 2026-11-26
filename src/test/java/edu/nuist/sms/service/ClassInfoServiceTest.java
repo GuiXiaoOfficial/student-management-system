@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ClassInfoServiceTest {
     private final JdbcStub jdbc = new JdbcStub();
-    private final ClassInfoService service = new ClassInfoService(new ClassInfoDao(jdbc));
+    private final ClassInfoService service = new ClassInfoService(new ClassInfoDao(jdbc), TestAccounts.adminGuard());
 
     @ParameterizedTest
     @NullAndEmptySource
@@ -79,10 +79,10 @@ class ClassInfoServiceTest {
     void keepsConnectionAndConfigurationErrorsFriendly() {
         ClassInfoService offline = new ClassInfoService(new ClassInfoDao(() -> {
             throw new SQLException("driver details", "08S01");
-        }));
+        }), TestAccounts.adminGuard());
         ClassInfoService badConfig = new ClassInfoService(new ClassInfoDao(() -> {
             throw new IOException("file details");
-        }));
+        }), TestAccounts.adminGuard());
 
         String connectionMessage = assertThrows(ServiceException.class, () -> offline.search("")).getMessage();
         String configMessage = assertThrows(ServiceException.class, () -> badConfig.search("")).getMessage();

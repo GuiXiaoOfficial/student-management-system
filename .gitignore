@@ -10,10 +10,29 @@ target/
 
 # Local configuration and secrets
 .env
+.env.*
 db.properties
 
 # Logs
 *.log
+
+# Local database backups, data and temporary files
+backups/
+dumps/
+tmp/
+temp/
+*.bak
+*.backup
+*.dump
+*.db
+*.sqlite
+*.sqlite3
+*.sql
+*.sql.*
+!/schema.sql
+!/migrations/*.sql
+*.tmp
+*.swp
 
 # Windows
 Thumbs.db

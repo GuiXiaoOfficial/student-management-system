@@ -44,6 +44,7 @@ CREATE TABLE sys_user (
     user_role ENUM('ADMIN', 'TEACHER', 'STUDENT') NOT NULL,
     student_id BIGINT NULL,
     teacher_id BIGINT NULL,
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
     PRIMARY KEY (id),
     UNIQUE KEY uq_user_username (username),
     UNIQUE KEY uq_user_student (student_id),
@@ -51,6 +52,7 @@ CREATE TABLE sys_user (
     -- Default NO ACTION rejects changes to referenced keys and deletes.
     CONSTRAINT fk_user_student FOREIGN KEY (student_id) REFERENCES student (id),
     CONSTRAINT fk_user_teacher FOREIGN KEY (teacher_id) REFERENCES teacher (id),
+    CONSTRAINT chk_user_enabled CHECK (enabled IN (0, 1)),
     CONSTRAINT chk_user_identity CHECK (
         (user_role = 'ADMIN' AND student_id IS NULL AND teacher_id IS NULL)
         OR (user_role = 'TEACHER' AND teacher_id IS NOT NULL AND student_id IS NULL)

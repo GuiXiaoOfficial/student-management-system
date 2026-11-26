@@ -1,13 +1,18 @@
 package edu.nuist.sms.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -17,23 +22,38 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.table.TableRowSorter;
 
 abstract class ManagementPanel<T> extends JPanel {
-    private final JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 4));
+    private final JPanel filters = new JPanel(new GridLayout(0, 1));
+    private JPanel filterRow;
     private final List<JComponent> filterInputs = new ArrayList<>();
     private final JButton query = new JButton("查询");
     private final JButton refresh = new JButton("刷新");
     private final JButton add = new JButton("新增");
     private final JButton edit = new JButton("编辑");
     private final JButton delete = new JButton("删除");
+    private final JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+    private final List<JButton> rowActions = new ArrayList<>();
     private final JLabel status = new JLabel(" ");
     private final RowModel<T> model;
     private final JTable table;
     private boolean busy;
 
     ManagementPanel(String title, String... columns) {
+        this(title, false, columns);
+    }
+
+    ManagementPanel(String title, boolean readOnly, String... columns) {
+        this(title, readOnly, true, columns);
+    }
+
+    ManagementPanel(String title, boolean readOnly, boolean deletable, String... columns) {
         super(new BorderLayout(0, 10));
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        if (!readOnly) {
+            addFilterRow();
+        }
 
         JPanel header = new JPanel(new BorderLayout(0, 4));
         header.add(new JLabel(title), BorderLayout.NORTH);
@@ -47,10 +67,13 @@ abstract class ManagementPanel<T> extends JPanel {
         table.setAutoCreateRowSorter(true);
         add(new JScrollPane(table), BorderLayout.CENTER);
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
-        actions.add(add);
-        actions.add(edit);
-        actions.add(delete);
+        if (!readOnly) {
+            actions.add(add);
+            actions.add(edit);
+            if (deletable) {
+                actions.add(delete);
+            }
+        }
         actions.add(refresh);
         JPanel footer = new JPanel(new BorderLayout(0, 6));
         footer.add(actions, BorderLayout.NORTH);
@@ -59,9 +82,13 @@ abstract class ManagementPanel<T> extends JPanel {
 
         query.addActionListener(event -> reload(""));
         refresh.addActionListener(event -> reload(""));
-        add.addActionListener(event -> openEditor(null));
-        edit.addActionListener(event -> withSelection(this::openEditor));
-        delete.addActionListener(event -> withSelection(this::remove));
+        if (!readOnly) {
+            add.addActionListener(event -> openEditor(null));
+            edit.addActionListener(event -> withSelection(this::openEditor));
+            if (deletable) {
+                delete.addActionListener(event -> withSelection(this::remove));
+            }
+        }
         table.getSelectionModel().addListSelectionListener(event -> updateButtons());
         updateButtons();
     }
@@ -69,13 +96,50 @@ abstract class ManagementPanel<T> extends JPanel {
     final void addFilter(String label, JComponent input) {
         JLabel fieldLabel = new JLabel(label);
         fieldLabel.setLabelFor(input);
-        filters.add(fieldLabel);
-        filters.add(input);
+        Dimension preferred = input.getPreferredSize();
+        input.setMinimumSize(new Dimension(Math.min(preferred.width, 64), preferred.height));
+        addFilterControl(fieldLabel);
+        addFilterControl(input);
         filterInputs.add(input);
     }
 
     final void addQueryButton() {
-        filters.add(query);
+        addFilterControl(query);
+    }
+
+    final void addFilterAction(String label, Runnable action) {
+        JButton button = new JButton(label);
+        button.addActionListener(event -> action.run());
+        addFilterControl(button);
+        filterInputs.add(button);
+    }
+
+    final void setColumnComparator(int column, Comparator<?> comparator) {
+        ((TableRowSorter<?>) table.getRowSorter()).setComparator(column, comparator);
+    }
+
+    final void addRowAction(String label, Consumer<T> action) {
+        JButton button = new JButton(label);
+        button.addActionListener(event -> withSelection(action));
+        rowActions.add(button);
+        actions.add(button);
+        updateButtons();
+    }
+
+    final void addFilterRow() {
+        filterRow = new JPanel();
+        filterRow.setLayout(new BoxLayout(filterRow, BoxLayout.LINE_AXIS));
+        filterRow.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+        filters.add(filterRow);
+    }
+
+    private void addFilterControl(JComponent control) {
+        if (filterRow.getComponentCount() > 0) {
+            filterRow.add(Box.createHorizontalStrut(6));
+        }
+        control.setAlignmentY(CENTER_ALIGNMENT);
+        control.setMaximumSize(control.getPreferredSize());
+        filterRow.add(control);
     }
 
     final void queryFromInput() {
@@ -154,6 +218,7 @@ abstract class ManagementPanel<T> extends JPanel {
         add.setEnabled(!busy);
         edit.setEnabled(!busy && hasSelection);
         delete.setEnabled(!busy && hasSelection);
+        rowActions.forEach(button -> button.setEnabled(!busy && hasSelection));
     }
 
     private static final class RowModel<T> extends AbstractTableModel {

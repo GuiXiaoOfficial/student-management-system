@@ -13,22 +13,27 @@ public final class ClassInfoService {
             ServiceSupport.REFERENCED_ROW, "该班级已关联学生或授课安排，无法删除。");
 
     private final ClassInfoDao dao;
+    private final PermissionGuard permissions;
 
-    public ClassInfoService(ClassInfoDao dao) {
+    ClassInfoService(ClassInfoDao dao, PermissionGuard permissions) {
         this.dao = dao;
+        this.permissions = permissions;
     }
 
     public List<ClassInfo> search(String keyword) throws ServiceException {
+        permissions.require(Permission.MANAGE_DATA);
         return ServiceSupport.query(() -> dao.search(ServiceSupport.trim(keyword)));
     }
 
     public void create(String classNo, String className) throws ServiceException {
+        permissions.require(Permission.MANAGE_DATA);
         String number = ServiceSupport.requiredText(classNo, "班级编号", 32);
         String name = ServiceSupport.requiredText(className, "班级名称", 100);
         ServiceSupport.access(() -> dao.insert(number, name), SAVE_ERRORS);
     }
 
     public void update(long id, String classNo, String className) throws ServiceException {
+        permissions.require(Permission.MANAGE_DATA);
         ServiceSupport.requireSelection(id, "班级");
         String number = ServiceSupport.requiredText(classNo, "班级编号", 32);
         String name = ServiceSupport.requiredText(className, "班级名称", 100);
@@ -36,6 +41,7 @@ public final class ClassInfoService {
     }
 
     public void delete(long id) throws ServiceException {
+        permissions.require(Permission.MANAGE_DATA);
         ServiceSupport.requireSelection(id, "班级");
         requireExisting(ServiceSupport.access(() -> dao.delete(id), DELETE_ERRORS));
     }

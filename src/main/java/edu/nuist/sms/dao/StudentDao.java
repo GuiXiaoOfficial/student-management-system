@@ -10,6 +10,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.StringJoiner;
 
 public final class StudentDao {
@@ -69,6 +70,15 @@ public final class StudentDao {
             statement.setLong(3, classId);
             return statement.executeUpdate();
         }
+    }
+
+    public Optional<Student> findById(long id) throws IOException, SQLException {
+        return JdbcSupport.query(connections, """
+                SELECT s.id, s.student_no, s.full_name, s.class_id, c.class_no, c.class_name
+                FROM student s JOIN class_info c ON c.id = s.class_id WHERE s.id = ?""",
+                List.of(id), row -> new Student(row.getLong("id"), row.getString("student_no"),
+                        row.getString("full_name"), new ClassInfo(row.getLong("class_id"),
+                        row.getString("class_no"), row.getString("class_name")))).stream().findFirst();
     }
 
     public boolean update(long id, String studentNo, String fullName, long classId)

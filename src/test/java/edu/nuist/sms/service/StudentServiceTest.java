@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StudentServiceTest {
     private final JdbcStub jdbc = new JdbcStub();
-    private final StudentService service = new StudentService(new StudentDao(jdbc));
+    private final StudentService service = new StudentService(new StudentDao(jdbc), TestAccounts.adminGuard());
 
     @ParameterizedTest
     @NullAndEmptySource

@@ -17,6 +17,7 @@ public final class JdbcStub implements ConnectionProvider {
     private final Queue<Response> responses = new ArrayDeque<>();
     private final List<Call> calls = new ArrayList<>();
     private final List<String> closedResources = new ArrayList<>();
+    private final List<String> transactions = new ArrayList<>();
     private int openCount;
 
     public void rows(List<Map<String, Object>> rows) {
@@ -43,12 +44,20 @@ public final class JdbcStub implements ConnectionProvider {
         return List.copyOf(closedResources);
     }
 
+    public List<String> transactions() {
+        return List.copyOf(transactions);
+    }
+
     @Override
     public Connection open() {
         openCount++;
         return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{Connection.class}, (proxy, method, arguments) -> switch (method.getName()) {
                     case "prepareStatement" -> prepare((String) arguments[0]);
+                    case "setTransactionIsolation", "setAutoCommit", "commit", "rollback" -> {
+                        transactions.add(method.getName());
+                        yield null;
+                    }
                     case "close" -> close("connection");
                     default -> throw new AssertionError("Unexpected JDBC call: " + method);
                 });
@@ -60,7 +69,9 @@ public final class JdbcStub implements ConnectionProvider {
         calls.add(new Call(sql.replaceAll("\\s+", " ").strip(), parameters));
         return (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{PreparedStatement.class}, (proxy, method, arguments) -> switch (method.getName()) {
-                    case "setString", "setLong" -> parameters.put((Integer) arguments[0], arguments[1]);
+                    case "setString", "setLong", "setBoolean", "setBigDecimal" ->
+                            parameters.put((Integer) arguments[0], arguments[1]);
+                    case "setNull" -> parameters.put((Integer) arguments[0], null);
                     case "executeQuery" -> {
                         throwIfFailed(response);
                         yield resultSet(response.rows().iterator());
@@ -86,7 +97,8 @@ public final class JdbcStub implements ConnectionProvider {
                                 current = rows.hasNext() ? rows.next() : null;
                                 yield current != null;
                             }
-                            case "getLong", "getString" -> current.get(arguments[0]);
+                            case "getLong", "getString", "getObject", "getBoolean", "getBigDecimal" ->
+                                    current.get(arguments[0]);
                             case "close" -> close("result set");
                             default -> throw new AssertionError("Unexpected JDBC call: " + method);
                         };

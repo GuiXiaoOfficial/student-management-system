@@ -33,6 +33,12 @@ final class ServiceSupport {
         }
     }
 
+    static void requireExisting(boolean exists, String label) throws ServiceException {
+        if (!exists) {
+            throw new ServiceException("该" + label + "已不存在，请刷新列表。");
+        }
+    }
+
     static <T> T query(DatabaseWork<T> work) throws ServiceException {
         return access(work, Map.of());
     }
@@ -60,6 +66,6 @@ final class ServiceSupport {
 
     @FunctionalInterface
     interface DatabaseWork<T> {
-        T execute() throws IOException, SQLException;
+        T execute() throws IOException, SQLException, ServiceException;
     }
 }

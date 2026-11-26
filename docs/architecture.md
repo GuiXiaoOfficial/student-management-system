@@ -2,28 +2,30 @@
 
 ## 一、运行结构
 
-客户端使用 Swing，数据库服务器使用 MySQL。班级与学生管理的调用关系为 `UI → Service → DAO → JDBC → MySQL`。实体对象用于传递业务数据。
+客户端使用 Swing，数据库服务器使用 MySQL。业务调用关系为 `UI → Service → DAO → JDBC → MySQL`。实体对象用于传递业务数据，JFreeChart 展示成绩图表。
 
-入口 `SmsApplication` 通过 Swing 事件调度线程创建 `MainFrame`。班级与学生页面通过 `SwingWorker` 在后台执行查询和写入，完成后回到事件调度线程刷新。其他模块显示占位内容。
+入口 `SmsApplication` 通过 Swing 事件调度线程创建 `LoginFrame`。认证成功后打开 `MainFrame`，主窗口根据角色选择可见模块。页面通过 `SwingWorker` 在后台执行认证、查询和写入，完成后回到事件调度线程刷新。
 
 ## 二、包结构
 
-| 包 | 职责 | 第一阶段内容 |
+| 包 | 职责 | 当前内容 |
 | --- | --- | --- |
 | `edu.nuist.sms` | 程序入口 | `SmsApplication` |
-| `edu.nuist.sms.entity` | 业务实体 | `ClassInfo`、`Student` |
-| `edu.nuist.sms.dao` | SQL 执行与结果映射 | 班级与学生 DAO |
-| `edu.nuist.sms.service` | 业务校验、授权和事务 | 班级与学生服务、异常转换 |
-| `edu.nuist.sms.ui` | Swing 界面与事件处理 | `MainFrame`、班级与学生页面、编辑对话框 |
+| `edu.nuist.sms.entity` | 业务实体 | 基础信息实体、授课安排、账号、成绩和统计结果 |
+| `edu.nuist.sms.dao` | SQL 执行与结果映射 | 基础数据、授课安排、账号和成绩 DAO |
+| `edu.nuist.sms.service` | 业务校验、授权和事务 | 业务服务、登录认证、会话与权限检查 |
+| `edu.nuist.sms.ui` | Swing 界面与事件处理 | 登录窗口、主窗口、各管理页面、编辑对话框 |
 | `edu.nuist.sms.config` | 本地配置和 JDBC 连接 | `DatabaseConfig`、`DatabaseConnection` |
-| `edu.nuist.sms.util` | 通用工具 | 包声明 |
+| `edu.nuist.sms.util` | 通用工具 | BCrypt 密码哈希与验证 |
 
 ## 三、业务层设计
 
 1. 登录服务按用户名查询账户，使用 BCrypt 验证密码。验证成功后，服务保存从账号记录取得的角色和关联身份。
-2. 服务按登录身份校验业务权限和输入。DAO 将教师或学生的身份条件绑定到 SQL，界面只传递业务参数，例如请求修改的成绩和授课安排编号。
+2. Service 的权限检查会读取账号当前状态和身份。退出登录清除会话。主窗口每三秒发起一次会话检查，发现账号禁用或身份变更后返回登录页。教师和学生只读查询的档案 ID 由会话提供，DAO 将其绑定到 SQL。
 3. 模糊查询和组合查询由 DAO 使用 `PreparedStatement` 绑定参数。搜索词中的通配符按查询规则处理，动态排序字段从白名单选择。
-4. 多步写入由服务控制事务。DAO 使用 try-with-resources 管理语句和结果集，连接由持有连接的一方负责关闭。
+4. 账号写入由服务控制事务。事务锁定账号记录后再次确认操作者权限，并检查最后一个有效管理员。DAO 使用 try-with-resources 管理语句和结果集，连接由持有连接的一方负责关闭。
 5. 界面将耗时查询交给后台线程，结果回到事件调度线程更新。服务将校验失败或数据库错误转换为可显示的信息。
 
-班级与学生模块已采用参数绑定、资源自动关闭、后台执行和异常转换。身份授权及成绩相关事务仍处于设计阶段。
+成绩 Service 每次读取、统计或写入都使用权限检查。教师和学生的范围直接取自会话，DAO 将该范围与用户筛选条件一起绑定。录入时在同一条 SQL 内检查授课归属和学生班级，修改只更新成绩列。
+
+统计计算在后台使用同一次查询的有权成绩记录。统计表和图表共用该次计算结果，筛选和刷新后一起更新。应用权限作用于 Service 入口，数据库账号本身由 MySQL 授权管理。
